@@ -8,9 +8,9 @@ class FeedForward(nn.Module):
 
         super().__init__()
 
-        hidden_dim = self._compute_hidden_dim(d_model,multiple_of)
         self.d_model = d_model
         self.multiple_of = multiple_of
+        hidden_dim = self._compute_hidden_dim()
         self.gate_proj = nn.Linear(d_model,hidden_dim,bias=False)
         self.up_proj = nn.Linear(d_model,hidden_dim,bias=False)
         self.down_proj = nn.Linear(hidden_dim,d_model,bias=False)

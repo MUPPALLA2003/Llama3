@@ -13,7 +13,8 @@ class RMSNorm(nn.Module):
 
     def forward(self,x:torch.Tensor)->torch.Tensor:
 
-        t = x.float(),x.dtype
-        t = (t * torch.rsqrt(torch.mean(t**2,dim=-1,keepdim=True)+self.eps)).type_as(x)
+        dtype = x.dtype
+        x = x.float()
+        x = x * torch.rsqrt(torch.mean(x**2,dim=-1,keepdim=True)+self.eps)
 
-        return t*self.scale
+        return (x * self.scale).to(dtype)

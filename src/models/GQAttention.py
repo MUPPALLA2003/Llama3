@@ -93,7 +93,7 @@ class GQAttention(nn.Module):
 
             assert layer_idx is not None, "layer_idx required with kv_cache"
  
-            start_pos = kv_cache.seq_len[layer_idx]
+            start_pos = kv_cache.index[layer_idx]
             cos = self.cos_cache[start_pos : start_pos + seq_len]
             sin = self.sin_cache[start_pos : start_pos + seq_len]
             q = apply_rope(q, cos, sin)
