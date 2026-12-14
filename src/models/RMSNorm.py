@@ -7,7 +7,6 @@ class RMSNorm(nn.Module):
 
         super().__init__()
 
-        self.d_model = d_model
         self.eps = eps
         self.scale = nn.Parameter(torch.ones(d_model,dtype = torch.float32))
 
