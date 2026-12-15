@@ -5,6 +5,7 @@ class KVCache:
     def __init__(self,num_layers:int,max_batch_size:int,max_seq_len:int,num_kv_heads:int,head_dim:int,dtype=torch.float16,device='cuda'):
 
         shape = (num_layers,max_batch_size,num_kv_heads,max_seq_len,head_dim)
+        self.num_layers = num_layers
         self.key_cache = torch.zeros(shape,dtype=dtype,device=device)
         self.value_cache = torch.zeros(shape,dtype=dtype,device=device)
         self.index = [0] * num_layers  
@@ -26,4 +27,4 @@ class KVCache:
 
     def reset(self):
 
-        self.index = [0] * len(self.index)
+        self.index = [0] * self.num_layers

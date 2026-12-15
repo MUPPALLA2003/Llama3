@@ -4,7 +4,6 @@ from src.models.KV_cache import KVCache
 def kv_cache_test():
 
     L,B,S,N_KV,D = 6,4,64,2,16
-
     kv_cache_model = KVCache(L,B,S,N_KV,D,dtype=torch.float32,device='cpu')
     keys = torch.randn(B,N_KV,10,D)
     values = torch.randn(B,N_KV,10,D)
@@ -13,7 +12,7 @@ def kv_cache_test():
 
     assert start == 0
     assert torch.equal(prefill_keys,keys)
-    assert torch.equal(prefill_values,values)
+    assert torch.equal(prefill_values,values)    
 
 if __name__ == "__main__":
 
