@@ -20,7 +20,7 @@ def repeat_kv(x:torch.Tensor,n_rep:int) -> torch.Tensor:
     )
 class GQAttention(nn.Module):
 
-    def __init__(self,d_model:int,n_heads:int,max_seq_len:int,n_kv_heads:Optional[int] = None,is_flash:bool=True,dropout:float = 0.1,rope_base:float = 500000.0):
+    def __init__(self,d_model:int,n_heads:int,max_seq_len:int,n_kv_heads:Optional[int] = None,is_flash:bool=True,dropout:float = 0.0,rope_base:float = 500000.0):
 
         super().__init__()
 

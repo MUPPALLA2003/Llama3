@@ -2,18 +2,18 @@ import torch
 import torch.nn as nn
 from typing import Optional
 from .InputEmbeddings import Embeddings
-from .Encoder import LlamaEncoder
+from .DecoderLayer import LlamaDecoderLayer
 from .RMSNorm import RMSNorm
 from .KV_cache import KVCache
 
-class LlamaBlock(nn.Module):
+class Llama(nn.Module):
 
     def __init__(self,vocab_size:int,n_layers:int,d_model:int,n_heads:int,max_seq_len:int,n_kv_heads:Optional[int] = None,is_flash:bool=True,dropout:float=0.1,rope_base:float = 500000.0,multiple_of:int = 256,weight_tying:bool=False) -> torch.Tensor:
 
         super().__init__()
 
         self.tok_embeddings = Embeddings(vocab_size,d_model)
-        self.layers = nn.ModuleList(LlamaEncoder(d_model,n_heads,max_seq_len,n_kv_heads,is_flash,dropout,rope_base,multiple_of) for _ in n_layers)
+        self.layers = nn.ModuleList(LlamaDecoderLayer(d_model,n_heads,max_seq_len,n_kv_heads,is_flash,dropout,rope_base,multiple_of) for _ in range(n_layers))
         self.norm = RMSNorm(d_model)
         self.lm_head = nn.Linear(d_model,vocab_size,bias = False)
 
