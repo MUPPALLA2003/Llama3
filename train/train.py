@@ -19,6 +19,7 @@ from utils.python_logging import setup_logger
 from utils.wandb_logging import WandbLogger
 from utils.profiling import PyTorchProfiler
 
+
 def get_lr(step,total,cfg):
 
     if step < cfg["warmup_steps"]:
@@ -31,7 +32,7 @@ def get_lr(step,total,cfg):
 
 
 @torch.no_grad()
-def evaluate(model,loader,iters,device):
+def evaluate(model, loader, iters, device):
 
     model.eval()
     losses = []
@@ -42,28 +43,28 @@ def evaluate(model,loader,iters,device):
 
             break
 
-        x,y = x.to(device),y.to(device)
+        x, y = x.to(device), y.to(device)
 
-        with torch.autocast("cuda",dtype=torch.float16):
+        with torch.autocast("cuda", dtype=torch.float16):
 
             logits = model(x)
 
-        losses.append(F.cross_entropy(logits.float().view(-1,logits.size(-1)),y.view(-1)))
+        losses.append(F.cross_entropy(logits.float().view(-1, logits.size(-1)), y.view(-1)))
 
     model.train()
     loss = torch.stack(losses).mean()
 
     if dist.is_initialized():
 
-        dist.all_reduce(loss,op=dist.ReduceOp.AVG)
+        dist.all_reduce(loss, op=dist.ReduceOp.AVG)
 
     return loss.item()
 
 
 def main():
 
-    cfg = yaml.safe_load(open("configs/config.yaml",encoding="utf-8"))
-    m, t = cfg["model"],cfg["train"]
+    cfg = yaml.safe_load(open("configs/config.yaml", encoding="utf-8"))
+    m, t, ns = cfg["model"], cfg["train"], cfg["nsight"]
     is_ddp = t["is_ddp"]
 
     if is_ddp:
@@ -74,13 +75,13 @@ def main():
 
     else:
 
-        rank,world,local_rank = 0,1,0
+        rank, world, local_rank = 0, 1, 0
 
     torch.cuda.set_device(local_rank)
-    device = torch.device("cuda",local_rank)
+    device = torch.device("cuda", local_rank)
     is_main = rank == 0
 
-    set_seed(t["seed"] + rank,deterministic=False)
+    set_seed(t["seed"] + rank, deterministic=False)
 
     log = setup_logger("train") if is_main else None
 
@@ -125,6 +126,7 @@ def main():
     accum = t["grad_accum_steps"]
     steps_per_epoch = len(train_loader) // accum
     total_steps = steps_per_epoch * t["epochs"]
+    max_steps = t.get("max_steps")
 
     prof = None
 
@@ -136,7 +138,7 @@ def main():
         prof.start()
 
     history = {"step": [], "train_loss": [], "val_step": [], "val_loss": []}
-    step, running = 0, 0.0
+    step, running, done = 0, 0.0, False
     model.train()
 
     for epoch in range(t["epochs"]):
@@ -150,17 +152,21 @@ def main():
             x, y = x.to(device, non_blocking=True), y.to(device, non_blocking=True)
             last_micro = (micro + 1) % accum == 0
 
-            # skip the gradient all-reduce on non-final micro-steps (DDP only)
             ctx = model.no_sync() if (is_ddp and not last_micro) else nullcontext()
 
             with ctx:
 
-                with torch.autocast("cuda", dtype=torch.float16):
+                with torch.cuda.nvtx.range("forward"):
 
-                    logits = model(x)
+                    with torch.autocast("cuda", dtype=torch.float16):
 
-                loss = F.cross_entropy(logits.float().view(-1, logits.size(-1)), y.view(-1))
-                scaler.scale(loss / accum).backward()
+                        logits = model(x)
+
+                    loss = F.cross_entropy(logits.float().view(-1, logits.size(-1)), y.view(-1))
+
+                with torch.cuda.nvtx.range("backward"):
+
+                    scaler.scale(loss / accum).backward()
 
             running += loss.item() / accum
 
@@ -174,12 +180,25 @@ def main():
 
                 g["lr"] = lr
 
-            scaler.unscale_(opt)
-            gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), t["grad_clip"])
-            scaler.step(opt)
-            scaler.update()
-            opt.zero_grad(set_to_none=True)
+            with torch.cuda.nvtx.range("optimizer"):
+
+                scaler.unscale_(opt)
+                gnorm = torch.nn.utils.clip_grad_norm_(model.parameters(), t["grad_clip"])
+                scaler.step(opt)
+                scaler.update()
+                opt.zero_grad(set_to_none=True)
+
             step += 1
+
+            if ns["enabled"]:
+
+                if step == ns["start_step"]:
+
+                    torch.cuda.cudart().cudaProfilerStart()
+
+                if step == ns["end_step"]:
+
+                    torch.cuda.cudart().cudaProfilerStop()
 
             if prof:
 
@@ -217,6 +236,15 @@ def main():
                     if step % t["save_interval"] == 0:
 
                         ckpt.save(raw_model, opt, None, epoch, step, metric=val)
+
+            if max_steps and step >= max_steps:
+
+                done = True
+                break
+
+        if done:
+
+            break
 
     if prof:
 

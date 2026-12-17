@@ -22,7 +22,7 @@ model:
 
 train:
 
-  is_ddp: true             
+  is_ddp: true           
   seed: 42
   batch_size: 32            
   grad_accum_steps: 4       
@@ -38,6 +38,7 @@ train:
   save_interval: 500
   checkpoint_dir: "checkpoints"
   plot_path: "plots/training_curve.png"
+  max_steps: null  
 
 wandb:
 
@@ -54,5 +55,11 @@ profiler:
   warmup: 2
   active: 3
   repeat: 3
+
+nsight:
+
+  enabled: false
+  start_step: 20
+  end_step: 25  
 
   
