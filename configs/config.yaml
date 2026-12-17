@@ -1,12 +1,15 @@
 tokenizer:
+
   path: "tokenizer/tokenizer_8192.json"
   vocab_size: 8192
 
 data:
+
   train_path: "data_bin/train.bin"
   validation_path: "data_bin/validation.bin"
 
 model:
+
   n_layers: 4
   d_model: 256
   n_heads: 8
@@ -18,6 +21,8 @@ model:
   weight_tying: true
 
 train:
+
+  is_ddp: true             
   seed: 42
   batch_size: 32            
   grad_accum_steps: 4       
@@ -27,7 +32,7 @@ train:
   warmup_steps: 200
   weight_decay: 0.1
   grad_clip: 1.0
-  log_interval: 20          
+  log_interval: 20
   eval_interval: 500
   eval_iters: 50
   save_interval: 500
@@ -35,11 +40,14 @@ train:
   plot_path: "plots/training_curve.png"
 
 wandb:
+
   enabled: false
   project: "llama3-tinystories"
+  run_name: "llama3-5m-tinystories"
   mode: "offline"
 
 profiler:
+
   enabled: false
   log_dir: "logs/profiler"
   wait: 5
